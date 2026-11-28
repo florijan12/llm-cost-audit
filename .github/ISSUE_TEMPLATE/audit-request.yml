@@ -7,7 +7,7 @@ body:
       value: |
         We read the repo's LLM calls by hand and reply here with the findings, fixes and what each one saves. Issues are public, so leave out anything private. Nothing about your project is published elsewhere unless you say yes.
   - type: input
-    id: repo
+    id: repo_url
     attributes:
       label: GitHub repo
       placeholder: https://github.com/owner/repo
