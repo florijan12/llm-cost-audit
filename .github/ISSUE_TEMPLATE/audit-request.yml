@@ -1,0 +1,35 @@
+name: Audit request
+description: Ask for a free LLM cost audit of a public GitHub repo
+title: "Audit request: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        We read the repo's LLM calls by hand and reply here with the findings, fixes and what each one saves. Issues are public, so leave out anything private. Nothing about your project is published elsewhere unless you say yes.
+  - type: input
+    id: repo
+    attributes:
+      label: GitHub repo
+      placeholder: https://github.com/owner/repo
+    validations:
+      required: true
+  - type: input
+    id: stack
+    attributes:
+      label: Models and provider you use
+      placeholder: e.g. Claude Sonnet 5.5 through Bedrock
+  - type: input
+    id: spend
+    attributes:
+      label: Rough monthly LLM spend
+      placeholder: e.g. $100 to $1,000, or "not sure"
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything we should look at first?
+  - type: checkboxes
+    id: publish
+    attributes:
+      label: Write-up
+      options:
+        - label: OK to publish a write-up of the findings (we'll send you the draft first)
