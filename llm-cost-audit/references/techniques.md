@@ -38,9 +38,31 @@ Claude cache markers only if you set `cache_control` in messages, pass LiteLLM's
 switch. Check `cache_read` tokens on each route you support. (Found in a real
 audit: browser-use requested caching only for direct Anthropic.)
 
-**OpenAI and Google:** both cache repeated prompt prefixes on supported models
-(Google also offers explicit context caches). Mechanics and discounts differ by
-model, so check current docs before quoting numbers.
+**OpenAI:** caches repeated prompt prefixes on supported models. Mechanics and
+discounts differ by model, so check current docs before quoting numbers.
+
+**Google (Gemini):** two models of caching, depending on the generation
+(checked 30 November 2026 against Google's caching docs):
+- *Gemini 4 Argon and newer* (Neon, Carbon, Hydrogen) have implicit caching only.
+  `client.caches.create(...)` / `cached_content=` fail with
+  `400 INVALID_ARGUMENT: Explicit caching is not supported for models/gemini-4-...`,
+  so code ported from Gemini 3 with explicit caches caches nothing. Implicit
+  caching starts at 4,096 tokens, matches the start of the request exactly, is
+  best effort (no guaranteed hit rate, no published lifetime) and bills hits at
+  5% of input. In multi-turn and agent loops, the full previous request is cached
+  only if the new request adds at least 2,050 tokens (output, thinking and
+  function results count); smaller turns re-process the last 2,050 tokens at the
+  normal input price.
+- *Gemini 3 and 2.5* also support explicit context caches with a guaranteed
+  discount (TTL defaults to 1 hour, storage is billed). For a large corpus sent
+  to many calls, staying on Gemini 3.8 Flash with an explicit cache can beat any
+  Gemini 4 model; Google's own forum reply recommends it for predictable caching.
+- Read hits from `usage_metadata.cached_content_token_count` (Python) /
+  `usageMetadata.cachedContentTokenCount` (REST, JS) on `generateContent`, and
+  `usage.total_cached_tokens` on the Interactions API.
+- Where implicit hits stay low on bulk work, the Batch API is the reliable
+  fallback: half price whether or not the cache hits.
+Long version with code: https://lesspertoken.com/guides/gemini-4-context-caching-not-working/
 
 **What to look for in code**
 - Long system prompts, tool lists or documents sent on every call with no cache settings.
@@ -48,6 +70,9 @@ model, so check current docs before quoting numbers.
   shuffled tool order, a "current date" line. One changed character invalidates
   everything after it.
 - Tool definitions rebuilt in a different order per request (dict/set iteration).
+- Gemini 4 models still called with `caches.create` / `cached_content` (the scanner
+  flags this): remove the explicit cache and check implicit hits, or move bulk
+  work to Batch.
 
 **Fix pattern**
 - Order the prompt: stable instructions → tools → static documents → conversation → the new message.

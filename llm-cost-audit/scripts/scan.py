@@ -79,8 +79,12 @@ SLASH_MODEL_RE = re.compile(r"""['"]((?:anthropic|openai|gemini|vertex_ai|openro
 BARE_MODEL_RE = re.compile(r"""['"]((?:claude|gpt|gemini|o[134]|deepseek|qwen|kimi|glm)[-.\w]*\d[-.\w]*)['"]""", re.I)
 MAXTOK_RE = re.compile(r"max_tokens|max_output_tokens|max_completion_tokens|maxTokens|maxOutputTokens|max_new_tokens")
 BASE_URL_RE = re.compile(r"""(base_url|baseURL|base_url\s*=|api_base)\s*[=:]\s*['"]([^'"]+)['"]""")
-CACHE_RE = re.compile(r"cache_control|cachedContent|cached_content|prompt_cache|cacheControl|caches\.create|cachePoint|cache_point"
+CACHE_RE = re.compile(r"cache_control|cachedContent(?!TokenCount)|cached_content(?!_token)|prompt_cache|cacheControl|caches\.create|cachePoint|cache_point"
                       r"|anthropic_cache|openrouter_cache|bedrock_cache|cache_control_injection_points|enable_anthropic_prompt_caching|LITELLM_ENABLE_ANTHROPIC_PROMPT_CACHING|['\"]cache['\"]\s*\]?\s*[:=]\s*(True|['\"])|\bcache\s*=\s*True")
+# Gemini explicit context caches. Gemini 4 Argon and newer reject them (400), so on those models
+# this is a broken cache, not a working one.
+GEMINI_EXPLICIT_RE = re.compile(r"caches\.create\(|cachedContents|cached_content\s*=|cachedContent\s*:")
+GEMINI4_RE = re.compile(r"gemini-4[-.]", re.I)
 BATCH_RE = re.compile(r"batches\.create|/v1/batches|messages\.batches|batch_create|BatchPredictionJob|batches\.submit")
 LOOP_RE = re.compile(r"^\s*(for\b|while\b|async for\b)|\.(map|forEach)\(|Promise\.all\(|kickoff_for_each|asyncio\.gather\(")
 HISTORY_RE = re.compile(r"(messages|history|conversation|chat_history)\s*(\.append|\.push|\.extend|\+=|\.concat)")
@@ -163,7 +167,7 @@ def cache_gated(lines):
 def scan(root, include_tests=False):
     report = {"root": str(root), "files_scanned": 0, "sdks": {}, "calls": [], "repo": {}}
     any_cache = any_batch = False
-    base_urls, gated, claude_gw = set(), [], []
+    base_urls, gated, claude_gw, gemini4_explicit = set(), [], [], []
     for path in iter_files(root, include_tests):
         try:
             text = path.read_text(errors="ignore")
@@ -175,6 +179,10 @@ def scan(root, include_tests=False):
         for s in sdks:
             report["sdks"].setdefault(s, []).append(rel)
         file_cache = bool(CACHE_RE.search(text))
+        g4_explicit = GEMINI_EXPLICIT_RE.search(text) and GEMINI4_RE.search(text)
+        if g4_explicit:
+            gemini4_explicit.append({"file": rel, "lines": [n + 1 for n, l in enumerate(text.splitlines())
+                                                           if GEMINI_EXPLICIT_RE.search(l)]})
         file_batch = bool(BATCH_RE.search(text))
         any_cache |= file_cache
         any_batch |= file_batch
@@ -216,6 +224,8 @@ def scan(root, include_tests=False):
                 flags.append("frontier_model")
             if g:
                 flags.append("cache_only_for_one_provider")
+            if g4_explicit and model and GEMINI4_RE.search(model):
+                flags.append("gemini4_explicit_cache")
             report["calls"].append({"file": rel, "line": i + 1, "kind": kind, "model": model,
                                     "flags": flags, "big_literal_chars": max(big_literals) if big_literals else 0})
 
@@ -232,7 +242,7 @@ def scan(root, include_tests=False):
                     add_call(i, kind, True)
     report["repo"] = {"uses_cache_markers": any_cache, "uses_batch_api": any_batch,
                       "base_urls": sorted(base_urls), "cache_only_for_one_provider": gated,
-                      "claude_via_gateway": claude_gw}
+                      "claude_via_gateway": claude_gw, "gemini4_explicit_cache": gemini4_explicit}
     return report
 
 
@@ -245,6 +255,7 @@ FLAG_TEXT = {
     "call_in_loop": "API called once per item in a loop; if nobody waits for the result, a batch candidate (technique 4)",
     "frontier_model": "expensive model; check whether every request needs it (technique 2: routing)",
     "cache_only_for_one_provider": "caching is switched on only inside an Anthropic check; Claude via OpenRouter, Bedrock or Vertex may never cache (technique 1)",
+    "gemini4_explicit_cache": "explicit Gemini cache (caches.create / cached_content) on a Gemini 4 model: Gemini 4 rejects it with a 400; rely on implicit caching or Batch (technique 1)",
 }
 
 
@@ -271,6 +282,9 @@ def main():
     for c in r["repo"]["claude_via_gateway"]:
         if not c["cache_in_file"]:
             print(f"! {c['file']}: Claude through a gateway with no cache setting in the file; on OpenRouter and Bedrock Claude only caches when asked")
+    for g in r["repo"]["gemini4_explicit_cache"]:
+        print(f"! {g['file']}: explicit Gemini context cache (line {', '.join(map(str, g['lines']))}) in a file that names a Gemini 4 model; "
+              "Gemini 4 Argon and newer reject explicit caches, so this caches nothing there")
     print(f"\n{len(r['calls'])} LLM call sites:")
     for c in r["calls"]:
         print(f"\n- {c['file']}:{c['line']} [{c['kind']}] model={c['model'] or 'not found nearby'}")

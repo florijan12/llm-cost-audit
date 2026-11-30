@@ -5,7 +5,7 @@ An AI agent skill that audits your code's LLM API calls for wasted tokens and te
 Point Claude (or any agent that supports Agent Skills) at a project and ask *"why is our Claude bill so high?"* or *"audit our LLM costs"*. The skill:
 
 1. **Scans** the codebase for Anthropic, OpenAI, Gemini, LiteLLM and Vercel AI SDK calls, and for calls made through LangChain, Pydantic AI, LlamaIndex, CrewAI, DSPy, AutoGen, Haystack, Semantic Kernel, the OpenAI Agents SDK, smolagents and Mastra.
-2. **Flags** likely waste: no caching, cache-breaking timestamps in prompts, unbounded chat history, frontier models on simple tasks, missing output limits, per-item loops that could be batch jobs.
+2. **Flags** likely waste: no caching, cache-breaking timestamps in prompts, explicit caches that Gemini 4 rejects, unbounded chat history, frontier models on simple tasks, missing output limits, per-item loops that could be batch jobs.
 3. **Estimates** monthly savings per fix from real per-token prices.
 4. **Writes a report** ordered by dollars saved, with before/after code, and applies the fixes if you ask.
 
@@ -59,6 +59,11 @@ The agent then confirms each flag by reading the code (here: `datetime.now()` at
 `llm-cost-audit/references/prices.json` is a snapshot of per-token prices for 14 popular models: list price, OpenRouter's listed price (plus its 5.5% card fee) and SayGM's best listed price. Gateway prices change often, and on some open models OpenRouter is currently cheaper; the estimator says so when that's the case. The snapshot date is inside the file and printed with every estimate. Current prices are on [lesspertoken.com](https://lesspertoken.com/).
 
 ## Changes
+
+**1.4 (30 November 2026)**
+- New warning: explicit Gemini context caches (`caches.create`, `cached_content=`) in a file that calls a Gemini 4 model. Gemini 4 Argon and newer reject them with a 400, so the scanner used to count broken caching as caching.
+- Reading usage fields (`cached_content_token_count`, `cachedContentTokenCount`) no longer counts as caching.
+- Caching notes cover Gemini 4: implicit caching only, the 4,096-token minimum, the 2,050-token rule for agent loops, which usage field to read, and when Gemini 3.8 Flash or Batch is the better choice. Background: [Gemini 4 context caching not working?](https://lesspertoken.com/guides/gemini-4-context-caching-not-working/)
 
 **1.3 (26 November 2026)**
 - The scanner also recognises LlamaIndex, CrewAI (`kickoff`, `kickoff_for_each` as a batch candidate), DSPy, AutoGen/AG2, Haystack, Semantic Kernel, the OpenAI Agents SDK (`Runner.run`), smolagents and Mastra, and LiteLLM-style model strings like `'anthropic/claude-opus-5-5'`.
