@@ -1,6 +1,6 @@
 ---
 name: llm-cost-audit
-description: Audit a codebase's LLM API usage (Claude, OpenAI, Gemini, open models) for wasted tokens and estimate how much each fix would save per month. Use this whenever someone wants to cut their AI or LLM API bill, reduce token usage, asks why their Claude/OpenAI/Gemini costs are high, wants prompt caching, model routing or batch APIs reviewed, or asks for a cost review of code that calls an LLM, even if they don't say "audit".
+description: Audit a codebase's LLM API usage (Claude, OpenAI, Gemini, open models) for wasted tokens and estimate how much each fix would save per month. Use this whenever someone wants to cut their AI or LLM API bill, reduce token usage, asks why their Claude/OpenAI/Gemini costs are high, wants prompt caching, model routing or batch APIs reviewed, or asks for a cost review of code that calls an LLM or of a Claude Code setup (subagents, settings), even if they don't say "audit".
 ---
 
 # LLM cost audit
@@ -12,7 +12,8 @@ user can act on, not a lecture on prompt engineering.
 The six levers, in rough order of typical impact: caching, routing easy work to
 a smaller model, shorter outputs, batch APIs, trimming context, and where the
 tokens are bought. Details and fix patterns are in `references/techniques.md`;
-read the sections for whatever the scan flags.
+read the sections for whatever the scan flags. If the repo has a `.claude/` folder,
+also read section 7: its subagent files set what every Claude Code session costs.
 
 ## Workflow
 
@@ -33,9 +34,11 @@ destroy trust fast. If the scan finds nothing, the project may use another
 framework, a wrapper or raw HTTP; search for the provider's host name or SDK name.
 
 Lines starting with `!` are repo-level warnings and usually the most valuable:
-caching switched on only for direct Anthropic, or Claude reached through a
-gateway with no cache setting. Claude only caches when asked, on OpenRouter and
-Bedrock too, so check every route to Claude, not just the one in the README.
+caching switched on only for direct Anthropic, Claude reached through a gateway
+with no cache setting, a `prompt_cache_key` made fresh per request, explicit
+caches on Gemini 4, premium modes (fast mode, US-only inference), and Claude Code
+subagents with no model. Claude only caches when asked, on OpenRouter and Bedrock
+too, so check every route to Claude, not just the one in the README.
 
 ### 2. Get real usage numbers if you can
 
@@ -93,6 +96,10 @@ Table of current per-token prices for the models in use (list, OpenRouter incl. 
 Assumptions, estimated volumes, things to test before shipping (routing quality, cache hit rate).
 ```
 
+To confirm a caching fix on Claude, suggest cache diagnostics
+(`diagnostics.previous_message_id`, see techniques.md); on OpenAI and Gemini, the
+cached-token usage fields.
+
 Order findings by dollars saved, then by effort. Skip techniques that don't
 apply instead of padding the table. If the code is already efficient somewhere,
 say so; it tells the user the audit was real.
@@ -106,6 +113,12 @@ to a smaller model.
 ## Honesty rules
 
 - Never invent token volumes or prices. Label every estimate.
+- Check the data itself, not a comment about it. A price table whose header says
+  "last updated" a year ago may still contain the newest models: search it for
+  the exact model ID before reporting a gap. (We once reported a missing model
+  that was in the table; a contributor caught it.)
+- Report the commit you audited, and re-check a finding on current main before
+  filing it upstream.
 - Caching only counts where the model and route publish a cache price.
 - Routing changes quality as well as cost; recommend testing it on real traffic.
 - For gateways, present prices neutrally and keep the privacy point: on Claude,

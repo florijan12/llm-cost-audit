@@ -60,6 +60,13 @@ The agent then confirms each flag by reading the code (here: `datetime.now()` at
 
 ## Changes
 
+**1.5 (8 December 2026)**
+- New warnings: a `prompt_cache_key` generated fresh per request (no cache hits across turns), GPT-6.2 Responses calls that put the system prompt in `instructions` (billed uncached since mid-November), and premium-priced modes (Claude fast mode 2x, US-only inference 1.1x).
+- The scanner reads Claude Code subagent files (`.claude/agents/*.md` and plugin `agents/*.md`): subagents with no model run on the main model, often Opus, and every description is loaded into every request.
+- Caching notes: Claude's per-model cache-read prices (0.025x on Fable, 0.05x on Opus and Sonnet 5.5), cache diagnostics (`cache_miss_reason`) to confirm a fix, the Bedrock conversation cache point, GPT-6.2's `instructions` change and `prompt_cache_key`, and Gemini 4's new 12-hour durable implicit cache. New section on repos used with Claude Code.
+- A new honesty rule from a withdrawn finding: check the data, not a stale "last updated" comment, and re-check on current main before filing upstream.
+- Price snapshot refreshed on 8 December 2026; Claude Haiku 5.5 and GPT-6.2 now have cache prices, and the estimator notes Haiku 5.5's long-prompt rate and uncounted cache writes.
+
 **1.4 (30 November 2026)**
 - New warning: explicit Gemini context caches (`caches.create`, `cached_content=`) in a file that calls a Gemini 4 model. Gemini 4 Argon and newer reject them with a 400, so the scanner used to count broken caching as caching.
 - Reading usage fields (`cached_content_token_count`, `cachedContentTokenCount`) no longer counts as caching.
