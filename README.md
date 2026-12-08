@@ -54,6 +54,18 @@ Saving: $102.88/month (86%), $1,234.51/year
 
 The agent then confirms each flag by reading the code (here: `datetime.now()` at the top of the system prompt breaks caching on every call; the ticket classifier runs GPT-6.2 Astra on a three-way label) and writes the report with fixes.
 
+## Real audits
+
+What it found in popular open-source projects (code read by hand after each scan; full write-ups linked):
+
+| Project | Biggest leak | Outcome |
+|---|---|---|
+| [browser-use](https://lesspertoken.com/blog/browser-use-cost-audit/) | Claude on OpenRouter or Bedrock never cached | Fixed in [#6546](https://github.com/browser-use/browser-use/pull/6546) |
+| [nanobot](https://lesspertoken.com/blog/nanobot-cost-audit/) | Claude on AWS Bedrock never cached | Fixed in [#6904](https://github.com/HKUDS/nanobot/pull/6904) |
+| [mem0](https://lesspertoken.com/blog/mem0-cost-audit/) | 8,400-token prompt re-billed on every save on Claude | [#8071](https://github.com/mem0ai/mem0/issues/8071) open |
+| [Atomic Chat](https://lesspertoken.com/blog/atomic-chat-cost-audit/) | Claude chats never cached | [#463](https://github.com/AtomicBot-ai/Atomic-Chat/issues/463) open |
+| [GPT Researcher](https://lesspertoken.com/blog/gpt-researcher-cost-audit/) | Cache miss from two prompts that differ by two quote marks | Write-up only |
+
 ## Prices
 
 `llm-cost-audit/references/prices.json` is a snapshot of per-token prices for 14 popular models: list price, OpenRouter's listed price (plus its 5.5% card fee) and SayGM's best listed price. Gateway prices change often, and on some open models OpenRouter is currently cheaper; the estimator says so when that's the case. The snapshot date is inside the file and printed with every estimate. Current prices are on [lesspertoken.com](https://lesspertoken.com/).
