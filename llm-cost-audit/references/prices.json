@@ -1,8 +1,8 @@
 {
- "checked": "2026-11-26",
+ "checked": "2026-12-08",
  "source": "https://lesspertoken.com/",
  "openrouter_card_fee": 0.055,
- "note": "USD per 1M tokens. 'list' = model maker's API price (reference price for open models). 'openrouter' = OpenRouter's listed price (its cheapest provider), excluding the card fee; add openrouter_card_fee. 'saygm' = SayGM's best listed price; what you actually pay can be somewhat higher when requests go to pricier providers. cache = cache-read price, null if not published.",
+ "note": "USD per 1M tokens. 'list' = model maker's API price (reference price for open models). 'openrouter' = OpenRouter's listed price (its cheapest provider), excluding the card fee; add openrouter_card_fee. 'saygm' = SayGM's best listed price; what you actually pay can be somewhat higher when requests go to pricier providers. cache = cache-read price, null if not published. Where the maker publishes no separate cache-read price in our feed but OpenRouter passes the maker's input price through unchanged, the list cache price is taken from OpenRouter (Claude Haiku 5.5, GPT-6.2).",
  "models": [
   {
    "slug": "claude-fable-5-2",
@@ -14,8 +14,8 @@
     "cache": 0.2
    },
    "openrouter": {
-    "in": 8,
-    "out": 40,
+    "in": 8.0,
+    "out": 40.0,
     "cache": 0.2
    },
    "saygm": {
@@ -34,8 +34,8 @@
     "cache": 0.2
    },
    "openrouter": {
-    "in": 4,
-    "out": 20,
+    "in": 4.0,
+    "out": 20.0,
     "cache": 0.2
    },
    "saygm": {
@@ -54,8 +54,8 @@
     "cache": 0.1
    },
    "openrouter": {
-    "in": 2,
-    "out": 10,
+    "in": 2.0,
+    "out": 10.0,
     "cache": 0.1
    },
    "saygm": {
@@ -71,7 +71,7 @@
    "list": {
     "in": 0.1,
     "out": 0.5,
-    "cache": null
+    "cache": 0.01
    },
    "openrouter": {
     "in": 0.1,
@@ -91,11 +91,11 @@
    "list": {
     "in": 8.0,
     "out": 40.0,
-    "cache": null
+    "cache": 0.4
    },
    "openrouter": {
-    "in": 8,
-    "out": 40,
+    "in": 8.0,
+    "out": 40.0,
     "cache": 0.4
    },
    "saygm": {
@@ -111,17 +111,17 @@
    "list": {
     "in": 2.0,
     "out": 10.0,
-    "cache": null
+    "cache": 0.1
    },
    "openrouter": {
-    "in": 2,
-    "out": 10,
+    "in": 2.0,
+    "out": 10.0,
     "cache": 0.1
    },
    "saygm": {
-    "in": 1.03,
-    "out": 5.15,
-    "cache": 0.0515
+    "in": 0.8755,
+    "out": 4.3775,
+    "cache": 0.043775
    }
   },
   {
@@ -134,14 +134,14 @@
     "cache": 0.15
    },
    "openrouter": {
-    "in": 3,
-    "out": 15,
+    "in": 3.0,
+    "out": 15.0,
     "cache": 0.15
    },
    "saygm": {
-    "in": 1.6995,
-    "out": 8.4975,
-    "cache": 0.084975
+    "in": 1.4214,
+    "out": 7.107,
+    "cache": 0.07107
    }
   },
   {
@@ -149,19 +149,19 @@
    "name": "Gemini 4 Argon",
    "maker": "Google",
    "list": {
-    "in": 2.0,
-    "out": 10.0,
-    "cache": null
+    "in": 4.0,
+    "out": 20.0,
+    "cache": 0.2
    },
    "openrouter": {
-    "in": 2,
-    "out": 10,
-    "cache": 0.1
+    "in": 4.0,
+    "out": 20.0,
+    "cache": 0.2
    },
    "saygm": {
-    "in": 1.1948,
-    "out": 5.974,
-    "cache": 0.05974
+    "in": 0.9476,
+    "out": 4.738,
+    "cache": 0.04738
    }
   },
   {
@@ -179,9 +179,9 @@
     "cache": 0.0825
    },
    "saygm": {
-    "in": 0.38625,
-    "out": 1.93125,
-    "cache": 0.038625
+    "in": 0.363075,
+    "out": 1.815375,
+    "cache": 0.036307
    }
   },
   {
@@ -194,14 +194,14 @@
     "cache": 0.006
    },
    "openrouter": {
-    "in": 0.045,
-    "out": 0.25,
-    "cache": 0.0025
+    "in": 0.02,
+    "out": 0.2,
+    "cache": 0.001
    },
    "saygm": {
-    "in": 0.07725,
-    "out": 0.309,
-    "cache": 0.001545
+    "in": 0.08652,
+    "out": 0.34608,
+    "cache": 0.00173
    }
   },
   {
@@ -214,14 +214,14 @@
     "cache": 0.006
    },
    "openrouter": {
-    "in": 0.0507,
-    "out": 0.2028,
-    "cache": 0.001014
+    "in": 0.0501,
+    "out": 0.2004,
+    "cache": 0.001002
    },
    "saygm": {
-    "in": 0.076941,
-    "out": 0.307764,
-    "cache": 0.001539
+    "in": 0.07107,
+    "out": 0.28428,
+    "cache": 0.001421
    }
   },
   {
@@ -234,14 +234,14 @@
     "cache": null
    },
    "openrouter": {
-    "in": 0.039,
-    "out": 1.25,
-    "cache": 0.0039
+    "in": 0.0234,
+    "out": 0.75,
+    "cache": 0.00234
    },
    "saygm": {
-    "in": 0.061285,
-    "out": 0.36771,
-    "cache": 0.012257
+    "in": 0.0618,
+    "out": 0.3708,
+    "cache": 0.01236
    }
   },
   {
@@ -254,14 +254,14 @@
     "cache": null
    },
    "openrouter": {
-    "in": 0.25,
-    "out": 9,
-    "cache": 0.1
+    "in": 0.276,
+    "out": 9.6,
+    "cache": 0.13
    },
    "saygm": {
-    "in": 1.85091,
-    "out": 9.25455,
-    "cache": 0.185091
+    "in": 0.6798,
+    "out": 3.399,
+    "cache": 0.06798
    }
   },
   {
@@ -274,14 +274,14 @@
     "cache": null
    },
    "openrouter": {
-    "in": 0.0356,
-    "out": 0.0815,
+    "in": 0.0399,
+    "out": 0.0784,
     "cache": 0.03
    },
    "saygm": {
-    "in": 0.123445,
-    "out": 0.411485,
-    "cache": 0.024689
+    "in": 0.128081,
+    "out": 0.426935,
+    "cache": 0.025616
    }
   }
  ]

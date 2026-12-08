@@ -8,6 +8,9 @@ Recognises direct SDK calls (Anthropic, OpenAI, Gemini, LiteLLM, Vercel AI SDK)
 and calls made through LangChain, Pydantic AI, LlamaIndex, CrewAI, DSPy, AutoGen,
 Haystack, Semantic Kernel, the OpenAI Agents SDK, smolagents and Mastra.
 
+Also reads Claude Code subagent definitions (.claude/agents/*.md, plugin agents/*.md),
+because a subagent without a model runs on the main model, often Opus.
+
 Usage:
     python scan.py PATH [--json] [--include-tests]
 
@@ -97,6 +100,16 @@ GATEWAY_RE = re.compile(r"openrouter|bedrock|vertex|azure|litellm", re.I)
 CLAUDE_VIA_GATEWAY_RE = re.compile(r"""['"](?:openrouter[:/]anthropic/|bedrock[:/][^'"]*claude|vertex_ai/claude|(?:[a-z]{2}\.)?anthropic\.claude)""", re.I)
 OPENROUTER_ID_RE = re.compile(r"""['"]anthropic/claude[^'"]*['"]""")
 
+# A prompt_cache_key made fresh per request means turns of one conversation never share a cache
+# (found in a real audit: a new UUID per request).
+CACHE_KEY_RE = re.compile(r"prompt_cache_key|promptCacheKey")
+RANDOM_ID_RE = re.compile(r"uuid|randomUUID|random\.|Math\.random|nanoid|secrets\.token")
+# OpenAI Responses API instructions field: on GPT-6.2 it is billed as uncached input on every call.
+INSTRUCTIONS_RE = re.compile(r"""\binstructions\s*[=:]""")
+# Premium-priced modes: Claude fast mode (2x price) and US-only inference (1.1x).
+PREMIUM_RE = re.compile(r"""speed['"]?\s*[:=]\s*['"]fast['"]|inference_geo['"]?\s*[:=]\s*['"]us['"]""")
+AGENT_DESC_BUDGET_TOKENS = 15000  # Claude Code warns when combined subagent descriptions pass this
+
 EXPENSIVE_HINTS = ["opus", "fable", "mythos", "astra", "neon", "gpt-6", "o3", "o4", "kimi-k3", "sonnet"]
 
 
@@ -164,10 +177,63 @@ def cache_gated(lines):
     return hits
 
 
+def frontmatter(text):
+    """Simple YAML frontmatter reader for subagent files: top-level 'key: value' lines only."""
+    m = re.match(r"\ufeff?---\s*\n(.*?)\n---\s*(\n|$)", text, re.S)
+    if not m:
+        return None
+    fm, key = {}, None
+    for line in m.group(1).splitlines():
+        kv = re.match(r"^([A-Za-z_][\w-]*)\s*:\s*(.*)$", line)
+        if kv:
+            key = kv.group(1)
+            fm[key] = kv.group(2).strip().strip("'\"")
+        elif key and line.startswith((" ", "\t")):
+            fm[key] = (fm[key] + " " + line.strip()).strip()
+    return fm
+
+
+def scan_subagents(root):
+    """Claude Code subagent files in the repo: which run on the main model, and how big the descriptions are."""
+    root = Path(root)
+    if not root.is_dir():
+        return None
+    files = []
+    for d in (root / ".claude" / "agents",):
+        if d.is_dir():
+            files += sorted(d.rglob("*.md"))
+    # Plugin layout: <plugin>/agents/*.md next to a .claude-plugin/ folder.
+    for pj in root.rglob(".claude-plugin"):
+        if any(part in SKIP_DIRS for part in pj.parts):
+            continue
+        a = pj.parent / "agents"
+        if a.is_dir():
+            files += sorted(a.rglob("*.md"))
+    agents = []
+    for f in dict.fromkeys(files):
+        try:
+            fm = frontmatter(f.read_text(errors="ignore"))
+        except OSError:
+            continue
+        if not fm or not fm.get("name") or not fm.get("description"):
+            continue
+        agents.append({"file": str(f.relative_to(root)), "name": fm["name"], "model": fm.get("model") or None,
+                       "tools": fm.get("tools") or None, "omit_claude_md": fm.get("omitClaudeMd", "").lower() == "true",
+                       "description_chars": len(fm["description"])})
+    if not agents:
+        return None
+    desc_tokens = sum(a["description_chars"] for a in agents) // 4
+    return {"count": len(agents), "agents": agents,
+            "no_model": [a["file"] for a in agents if not a["model"] or a["model"] == "inherit"],
+            "no_tools": [a["file"] for a in agents if not a["tools"]],
+            "description_tokens_est": desc_tokens}
+
+
 def scan(root, include_tests=False):
     report = {"root": str(root), "files_scanned": 0, "sdks": {}, "calls": [], "repo": {}}
     any_cache = any_batch = False
     base_urls, gated, claude_gw, gemini4_explicit = set(), [], [], []
+    per_request_keys, premium = [], []
     for path in iter_files(root, include_tests):
         try:
             text = path.read_text(errors="ignore")
@@ -184,6 +250,14 @@ def scan(root, include_tests=False):
             gemini4_explicit.append({"file": rel, "lines": [n + 1 for n, l in enumerate(text.splitlines())
                                                            if GEMINI_EXPLICIT_RE.search(l)]})
         file_batch = bool(BATCH_RE.search(text))
+        tl = text.splitlines()
+        keys = [n + 1 for n, l in enumerate(tl) if CACHE_KEY_RE.search(l)
+                and any(RANDOM_ID_RE.search(x) for x in tl[max(0, n - 3):n + 2])]
+        if keys:
+            per_request_keys.append({"file": rel, "lines": keys})
+        prem = [n + 1 for n, l in enumerate(tl) if PREMIUM_RE.search(l)]
+        if prem:
+            premium.append({"file": rel, "lines": prem})
         any_cache |= file_cache
         any_batch |= file_batch
         for m in BASE_URL_RE.finditer(text):
@@ -226,6 +300,10 @@ def scan(root, include_tests=False):
                 flags.append("cache_only_for_one_provider")
             if g4_explicit and model and GEMINI4_RE.search(model):
                 flags.append("gemini4_explicit_cache")
+            if kind == "openai responses" and INSTRUCTIONS_RE.search(window) and (not model or "gpt-6" in model.lower()):
+                flags.append("responses_instructions")
+            if any(k["file"] == rel and any(abs(n - (i + 1)) <= WINDOW for n in k["lines"]) for k in per_request_keys):
+                flags.append("cache_key_per_request")
             report["calls"].append({"file": rel, "line": i + 1, "kind": kind, "model": model,
                                     "flags": flags, "big_literal_chars": max(big_literals) if big_literals else 0})
 
@@ -242,7 +320,9 @@ def scan(root, include_tests=False):
                     add_call(i, kind, True)
     report["repo"] = {"uses_cache_markers": any_cache, "uses_batch_api": any_batch,
                       "base_urls": sorted(base_urls), "cache_only_for_one_provider": gated,
-                      "claude_via_gateway": claude_gw, "gemini4_explicit_cache": gemini4_explicit}
+                      "claude_via_gateway": claude_gw, "gemini4_explicit_cache": gemini4_explicit,
+                      "cache_key_per_request": per_request_keys, "premium_pricing": premium,
+                      "claude_code_subagents": scan_subagents(root)}
     return report
 
 
@@ -255,6 +335,8 @@ FLAG_TEXT = {
     "call_in_loop": "API called once per item in a loop; if nobody waits for the result, a batch candidate (technique 4)",
     "frontier_model": "expensive model; check whether every request needs it (technique 2: routing)",
     "cache_only_for_one_provider": "caching is switched on only inside an Anthropic check; Claude via OpenRouter, Bedrock or Vertex may never cache (technique 1)",
+    "responses_instructions": "Responses API 'instructions' field: on GPT-6.2 it is billed as uncached input on every call; move it into a developer message at the start of input (technique 1)",
+    "cache_key_per_request": "prompt_cache_key looks freshly generated per request; use a stable key per conversation or user so turns share a cache (technique 1)",
     "gemini4_explicit_cache": "explicit Gemini cache (caches.create / cached_content) on a Gemini 4 model: Gemini 4 rejects it with a 400; rely on implicit caching or Batch (technique 1)",
 }
 
@@ -285,6 +367,22 @@ def main():
     for g in r["repo"]["gemini4_explicit_cache"]:
         print(f"! {g['file']}: explicit Gemini context cache (line {', '.join(map(str, g['lines']))}) in a file that names a Gemini 4 model; "
               "Gemini 4 Argon and newer reject explicit caches, so this caches nothing there")
+    for k in r["repo"]["cache_key_per_request"]:
+        print(f"! {k['file']}: prompt_cache_key built from a random/UUID value (line {', '.join(map(str, k['lines']))}); "
+              "a new key per request means no cache hits across turns")
+    for p in r["repo"]["premium_pricing"]:
+        print(f"! {p['file']}: premium-priced mode (line {', '.join(map(str, p['lines']))}): Claude fast mode costs 2x, "
+              "US-only inference 1.1x; check every request needs it")
+    sa = r["repo"]["claude_code_subagents"]
+    if sa:
+        print(f"Claude Code subagents: {sa['count']} defined, descriptions ~{sa['description_tokens_est']:,} tokens "
+              f"(loaded into every request; Claude Code warns above {AGENT_DESC_BUDGET_TOKENS:,})")
+        if sa["no_model"]:
+            print(f"! {len(sa['no_model'])} subagent(s) with no model (or 'inherit') run on the main model, often Opus: "
+                  + ", ".join(sa["no_model"][:8]) + (" ..." if len(sa["no_model"]) > 8 else "")
+                  + ". Set model: haiku or sonnet where the task allows (technique 2)")
+        if sa["description_tokens_est"] > AGENT_DESC_BUDGET_TOKENS * 0.5:
+            print("! Subagent descriptions are large; trim them or install fewer agents (technique 5)")
     print(f"\n{len(r['calls'])} LLM call sites:")
     for c in r["calls"]:
         print(f"\n- {c['file']}:{c['line']} [{c['kind']}] model={c['model'] or 'not found nearby'}")

@@ -111,6 +111,10 @@ def main():
         notes.append(f"No cache price published for {m['name']} on '{a.to}', so caching is not counted.")
     if a.batch and a.to != "list":
         notes.append("Batch discount counted only when buying direct from the model maker ('--to list').")
+    if m["slug"] == "claude-haiku-5-5":
+        notes.append("Claude Haiku 5.5 charges 5x for prompts over 100,000 tokens; this assumes shorter prompts.")
+    if a.cache and m["maker"] == "Anthropic":
+        notes.append("Cache writes (1.25x input for a 5-minute cache, 2x for 1 hour) aren't counted; they're small when most input is read from cache.")
     if m["maker"] == "Open models" and "list" in (a.frm, a.to):
         notes.append("Open-model 'list' prices are a reference price; there is no single maker API.")
 
