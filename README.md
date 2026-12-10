@@ -40,19 +40,20 @@ $ python scripts/scan.py ./my-app
 ```
 
 ```
-$ python scripts/estimate.py --model claude-sonnet-5-5 --input 50 --output 2 --cache 0.85 --shorter 0.3 --to saygm
-Claude Sonnet 5.5, 50M input + 2M output tokens/month (prices checked 2026-11-26)
+$ python scripts/estimate.py --model claude-sonnet-5-5 --input 50 --output 2 --cache 0.85 --shorter 0.3
+Claude Sonnet 5.5, 50M input + 2M output tokens/month (prices checked 2026-12-08)
   Bill today                           $    120.00
-  Buy via saygm                        $     61.80  (-$58.20)
-  Trim context                         $     61.80  (+$0.00)
-  Shorter outputs                      $     58.71  (-$3.09)
-  Route easy work to Claude Haiku 5.5  $     58.71  (+$0.00)
-  Caching                              $     17.12  (-$41.59)
-  Batch jobs                           $     17.12  (+$0.00)
-Saving: $102.88/month (86%), $1,234.51/year
+  Same place to buy                    $    120.00  (+$0.00)
+  Trim context                         $    120.00  (+$0.00)
+  Shorter outputs                      $    114.00  (-$6.00)
+  Route easy work to Claude Haiku 5.5  $    114.00  (+$0.00)
+  Caching                              $     33.25  (-$80.75)
+  Batch jobs                           $     33.25  (+$0.00)
+Saving: $86.75/month (72%), $1,041.00/year
+Note: Cache writes (1.25x input for a 5-minute cache, 2x for 1 hour) aren't counted; they're small when most input is read from cache.
 ```
 
-The agent then confirms each flag by reading the code (here: `datetime.now()` at the top of the system prompt breaks caching on every call; the ticket classifier runs GPT-6.2 Astra on a three-way label) and writes the report with fixes.
+The agent then confirms each flag by reading the code (here: `datetime.now()` at the top of the system prompt breaks caching on every call; the ticket classifier runs GPT-6.2 Astra on a three-way label) and writes the report with fixes. Fixing the code saves the same share wherever you buy tokens; add `--to saygm` or `--to openrouter` to see where buying the tokens cheaper would take the bill next (here $17.12 on SayGM, prices checked 2026-12-08).
 
 ## Real audits
 
