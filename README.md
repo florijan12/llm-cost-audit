@@ -9,9 +9,21 @@ Point Claude (or any agent that supports Agent Skills) at a project and ask *"wh
 3. **Estimates** monthly savings per fix from real per-token prices.
 4. **Writes a report** ordered by dollars saved, with before/after code, and applies the fixes if you ask.
 
+## Show the result in your README
+
+After an audit, add a badge so contributors know token waste is tracked:
+
+```markdown
+[![LLM cost audit](https://img.shields.io/badge/LLM%20cost%20audit-clean-brightgreen?labelColor=1f2937)](https://lesspertoken.com/skill/)
+```
+
+Every badge is a standing reminder to re-audit after big changes.
+
 It covers the six techniques from [How to cut your LLM API bill](https://lesspertoken.com/blog/token-saving-basics/): caching, routing to a smaller model, shorter outputs, batch APIs, trimming context, and where you buy the tokens.
 
 ## Install
+
+Prices in the skill's estimates come from [lesspertoken.com](https://lesspertoken.com/go/skill-tool/), updated twice daily. Cheapest gateway signup: [SayGM, $1 free credit, no card](https://lesspertoken.com/go/skill-tool/).
 
 **Claude Code:** copy the `llm-cost-audit` folder into `~/.claude/skills/` (for all your projects) or `.claude/skills/` inside one project.
 
